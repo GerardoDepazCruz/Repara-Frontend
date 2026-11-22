@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import api from '../../servicios/api';
 import { Boton } from '../../componentes/comunes/Boton';
@@ -18,6 +18,13 @@ export const CrearInforme = () => {
     repuestos: []
   });
 
+  // 🔥 CALCULAMOS EL TOTAL EN TIEMPO REAL (Mano de obra + Repuestos)
+  const totalRepuestos = useMemo(() => {
+    return formData.repuestos.reduce((acc, rep) => acc + (rep.costoUnitario * rep.cantidad), 0);
+  }, [formData.repuestos]);
+
+  const totalFinal = Number(formData.manoObraCosto) + totalRepuestos;
+
   const agregarRepuesto = () => {
     setFormData({
       ...formData,
@@ -34,12 +41,14 @@ export const CrearInforme = () => {
   const handleSubmit = async (e) => {
     e.preventDefault();
     try {
+      // 1. Creamos el informe en el backend
       await api.post('/informes/crear', {
         ...formData,
         idSolicitud: parseInt(id),
         repuestos: formData.repuestos.map(r => ({ ...r, costoTotal: r.cantidad * r.costoUnitario }))
       });
       
+      // 2. Cambiamos el estado de la solicitud a PAGO_FINAL_PENDIENTE
       await api.post(`/solicitudes/${id}/estado`, { estado: 'PAGO_FINAL_PENDIENTE', comentario: 'Esperando pago final del cliente' });
       
       toast.success('Informe enviado. Esperando pago del cliente.');
@@ -74,7 +83,7 @@ export const CrearInforme = () => {
 
         <div>
           <label className="block text-sm font-bold text-gray-700 mb-2">Costo de Mano de Obra (S/)</label>
-          <input type="number" required onChange={(e) => setFormData({...formData, manoObraCosto: parseFloat(e.target.value)})} className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none transition font-bold text-lg" placeholder="0.00" />
+          <input type="number" required onChange={(e) => setFormData({...formData, manoObraCosto: parseFloat(e.target.value) || 0})} className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none transition font-bold text-lg" placeholder="0.00" />
         </div>
         
         {/* Repuestos */}
@@ -97,11 +106,11 @@ export const CrearInforme = () => {
               }} className="flex-1 px-3 py-2 bg-white border border-gray-300 rounded-lg text-sm outline-none" />
               
               <input type="number" placeholder="S/" required onChange={(e) => {
-                const newRep = [...formData.repuestos]; newRep[index].costoUnitario = parseFloat(e.target.value); setFormData({...formData, repuestos: newRep});
+                const newRep = [...formData.repuestos]; newRep[index].costoUnitario = parseFloat(e.target.value) || 0; setFormData({...formData, repuestos: newRep});
               }} className="w-20 px-3 py-2 bg-white border border-gray-300 rounded-lg text-sm outline-none" />
               
               <input type="number" placeholder="Cant" value={rep.cantidad} required onChange={(e) => {
-                const newRep = [...formData.repuestos]; newRep[index].cantidad = parseInt(e.target.value); setFormData({...formData, repuestos: newRep});
+                const newRep = [...formData.repuestos]; newRep[index].cantidad = parseInt(e.target.value) || 1; setFormData({...formData, repuestos: newRep});
               }} className="w-16 px-3 py-2 bg-white border border-gray-300 rounded-lg text-sm outline-none" />
 
               <button type="button" onClick={() => eliminarRepuesto(index)} className="p-2 text-red-500 hover:bg-red-50 rounded-lg transition">
@@ -109,6 +118,12 @@ export const CrearInforme = () => {
               </button>
             </div>
           ))}
+        </div>
+
+        {/* 🔥 MOSTRAMOS EL TOTAL AL TÉCNICO ANTES DE ENVIAR */}
+        <div className="bg-blue-50 p-4 rounded-xl border border-blue-100 flex justify-between items-center">
+            <span className="font-bold text-blue-800">Total a cobrar (Mano de obra + Repuestos):</span>
+            <span className="text-2xl font-black text-blue-600">S/ {totalFinal.toFixed(2)}</span>
         </div>
 
         <Boton tipo="success" className="w-full py-4 text-lg rounded-xl shadow-lg shadow-green-500/30 mt-4">

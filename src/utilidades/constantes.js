@@ -1,4 +1,4 @@
-export const API_URL = 'http://localhost:8080/api';
+export const API_URL = 'https://b-repara.onrender.com/api'; 
 export const TOKEN_KEY = 'repara_token';
 export const USUARIO_KEY = 'repara_usuario';
 

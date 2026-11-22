@@ -61,7 +61,6 @@ export const ChatIA = ({ onSolicitudCreada }) => {
       </form>
       
       {/* Botón temporal para simular que la IA ya terminó de recolectar datos */}
-      // En tu ChatIA.jsx, cambia el botón de simular por este:
             <div className="p-3 bg-blue-50 text-center border-t border-blue-100">
         <button onClick={() => {
             // 🔥 BUSCAMOS EL ÚLTIMO MENSAJE DEL CLIENTE (no de la IA)
