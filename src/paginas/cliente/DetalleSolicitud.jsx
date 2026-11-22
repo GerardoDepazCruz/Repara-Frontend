@@ -17,7 +17,6 @@ export const DetalleSolicitud = () => {
     const [pagoFinalProcesando, setPagoFinalProcesando] = useState(false);
     const [calificado, setCalificado] = useState(false);
     
-    // Usamos solo una variable para el usuario
     const { usuario: usuarioLogueado } = useAutenticacion();
 
     useEffect(() => {
@@ -37,7 +36,7 @@ export const DetalleSolicitud = () => {
 
     if (!solicitud) return (
         <div className="flex justify-center py-20">
-            <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-blue-600"></div>
+            <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-repara-600"></div>
         </div>
     );
 
@@ -46,13 +45,13 @@ export const DetalleSolicitud = () => {
             title: 'Selecciona un método de pago',
             html: `
                 <div class="flex flex-col gap-3 mt-4">
-                    <button id="btn-yape" class="flex items-center justify-center gap-3 p-3 border rounded-xl hover:bg-purple-50 hover:border-purple-300 transition">
+                    <button id="btn-yape" class="flex items-center justify-center gap-3 p-3.5 border border-gray-200 rounded-2xl hover:bg-purple-50 hover:border-purple-300 transition active:scale-95">
                         <span class="text-2xl">📱</span> <span class="font-bold text-gray-700">Yape</span>
                     </button>
-                    <button id="btn-plin" class="flex items-center justify-center gap-3 p-3 border rounded-xl hover:bg-cyan-50 hover:border-cyan-300 transition">
+                    <button id="btn-plin" class="flex items-center justify-center gap-3 p-3.5 border border-gray-200 rounded-2xl hover:bg-cyan-50 hover:border-cyan-300 transition active:scale-95">
                         <span class="text-2xl">💳</span> <span class="font-bold text-gray-700">Plin</span>
                     </button>
-                    <button id="btn-tarjeta" class="flex items-center justify-center gap-3 p-3 border rounded-xl hover:bg-blue-50 hover:border-blue-300 transition">
+                    <button id="btn-tarjeta" class="flex items-center justify-center gap-3 p-3.5 border border-gray-200 rounded-2xl hover:bg-blue-50 hover:border-blue-300 transition active:scale-95">
                         <span class="text-2xl">🏦</span> <span class="font-bold text-gray-700">Tarjeta</span>
                     </button>
                 </div>
@@ -86,12 +85,23 @@ export const DetalleSolicitud = () => {
     const handlePagarFinal = async () => {
         setPagoFinalProcesando(true);
         try {
+            let montoACobrar = 100;
+            try {
+                const resInfo = await api.get(`/informes/solicitud/${id}`);
+                const informe = resInfo.data.datos;
+                const manoObra = parseFloat(informe.manoObraCosto) || 0;
+                const totalRepuestos = informe.repuestos?.reduce((acc, r) => acc + (parseFloat(r.costoTotal) || 0), 0) || 0;
+                montoACobrar = manoObra + totalRepuestos;
+            } catch (e) {
+                montoACobrar = solicitud.costoFinal || 100;
+            }
+
             await api.post(`/pagos/final/${id}`, {
                 idMetodoPago: 1,
                 numeroOperacion: "SIMULADO-FINAL-" + Date.now(),
-                monto: solicitud.informe?.manoObraCosto || 100
+                monto: montoACobrar
             });
-            toast.success('¡Pago final realizado! El técnico comenzará la reparación.');
+            toast.success('¡Pago final realizado!');
             const res = await api.get('/solicitudes/mis-solicitudes');
             setSolicitud(res.data.datos.find(s => s.idSolicitud === parseInt(id)));
         } catch (error) {
@@ -129,32 +139,33 @@ export const DetalleSolicitud = () => {
     };
 
     return (
-        <div className="max-w-2xl mx-auto py-6 px-4">
-            <div className="bg-white p-6 md:p-10 rounded-3xl shadow-sm border border-gray-100 text-center">
+        <div className="max-w-xl mx-auto py-4 px-2 md:py-6 md:px-4 animate-fade-in">
+            <div className="bg-white p-6 md:p-10 rounded-[2rem] shadow-sm border border-gray-100 text-center">
                 
-                <span className="inline-block bg-blue-50 text-blue-700 text-sm font-bold px-4 py-1.5 rounded-full mb-4 border border-blue-100">
+                <span className="inline-block bg-repara-50 text-repara-700 text-xs font-black uppercase tracking-wider px-4 py-2 rounded-full mb-4 border border-repara-100">
                     {ESTADOS_SOLICITUD[solicitud.estado] || solicitud.estado}
                 </span>
-                <h1 className="text-2xl font-bold text-gray-800 mb-2">Solicitud #{solicitud.idSolicitud}</h1>
+                <h1 className="text-2xl font-black text-gray-800 mb-2 tracking-tight">Solicitud #{solicitud.idSolicitud}</h1>
 
                 {solicitud.estado === 'PENDIENTE_ASIGNACION' && (
-                    <div className="flex flex-col items-center py-8">
-                        <div className="w-20 h-20 bg-blue-50 rounded-full flex items-center justify-center mb-4">
-                            <Clock size={40} className="text-blue-500 animate-pulse" />
+                    <div className="flex flex-col items-center py-10">
+                        <div className="w-24 h-24 bg-blue-50 rounded-full flex items-center justify-center mb-6 relative">
+                            <div className="absolute inset-0 bg-blue-100 rounded-full animate-ping opacity-20"></div>
+                            <Clock size={44} className="text-blue-500 animate-pulse relative z-10" />
                         </div>
-                        <p className="text-gray-700 font-medium text-lg">Buscando técnico...</p>
-                        <p className="text-sm text-gray-400 mt-2 max-w-xs mx-auto">Por favor, mantén esta ventana abierta. Te avisaremos pronto.</p>
+                        <p className="text-gray-800 font-bold text-xl">Buscando técnico...</p>
+                        <p className="text-sm text-gray-500 mt-2 max-w-xs mx-auto font-medium">Por favor, mantén esta ventana abierta. Te avisaremos pronto.</p>
                     </div>
                 )}
 
                 {solicitud.estado === 'ACEPTADA' && (
                     <div className="flex flex-col items-center py-6">
-                        <div className="w-20 h-20 bg-green-50 rounded-full flex items-center justify-center mb-4">
-                            <CheckCircle size={40} className="text-green-500" />
+                        <div className="w-24 h-24 bg-green-50 rounded-full flex items-center justify-center mb-6">
+                            <CheckCircle size={44} className="text-green-500" />
                         </div>
-                        <h2 className="text-xl font-bold text-gray-800">¡Técnico asignado!</h2>
-                        <p className="text-gray-500 mb-8 max-w-sm mx-auto">Para asegurar su visita, realiza el pago por adelantado del traslado (S/ 20.00).</p>
-                        <Boton tipo="primary" className="w-full py-4 text-lg rounded-xl shadow-lg" onClick={handlePagar} disabled={procesandoPago}>
+                        <h2 className="text-2xl font-black text-gray-800">¡Técnico asignado!</h2>
+                        <p className="text-gray-500 mb-8 mt-2 max-w-sm mx-auto font-medium">Para asegurar su visita, realiza el pago por adelantado del traslado.</p>
+                        <Boton tipo="primary" className="w-full py-4 text-base rounded-2xl" onClick={handlePagar} disabled={procesandoPago}>
                             {procesandoPago ? 'Procesando...' : 'Pagar S/ 20.00'}
                         </Boton>
                     </div>
@@ -162,19 +173,19 @@ export const DetalleSolicitud = () => {
 
                 {solicitud.estado === 'EN_CAMINO' && (
                     <div className="flex flex-col items-center py-4">
-                        <div className="w-20 h-20 bg-blue-50 rounded-full flex items-center justify-center mb-4">
-                            <MapPin size={40} className="text-blue-500" />
+                        <div className="w-24 h-24 bg-blue-50 rounded-full flex items-center justify-center mb-6">
+                            <MapPin size={44} className="text-blue-500" />
                         </div>
-                        <h2 className="text-xl font-bold text-gray-800">¡El técnico está en camino!</h2>
-                        <p className="text-gray-500 mb-6">Puedes chatear con él mientras llega.</p>
+                        <h2 className="text-2xl font-black text-gray-800">¡El técnico está en camino!</h2>
+                        <p className="text-gray-500 mb-6 mt-2 font-medium">Puedes chatear con él mientras llega.</p>
                         
-                        <div className="bg-gray-50 p-6 rounded-2xl w-full mb-6 border border-gray-200 shadow-inner">
-                            <p className="text-sm font-medium text-gray-500 mb-2">Tu PIN de seguridad es:</p>
-                            <p className="text-5xl font-mono font-bold tracking-widest text-blue-600">
+                        <div className="bg-gray-50 p-6 rounded-3xl w-full mb-6 border border-gray-200 shadow-inner">
+                            <p className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">Tu PIN de seguridad es:</p>
+                            <p className="text-5xl font-mono font-black tracking-[0.2em] text-repara-600">
                                 <ObtenerPin idSolicitud={id} />
                             </p>
                         </div>
-                        <Boton tipo="primary" className="w-full py-4 text-lg rounded-xl shadow-lg flex items-center justify-center gap-2" onClick={() => navigate(`/chat/${id}`)}>
+                        <Boton tipo="primary" className="w-full py-4 text-base rounded-2xl flex items-center justify-center gap-2" onClick={() => navigate(`/chat/${id}`)}>
                             <MessageCircle size={20}/> Abrir Chat
                         </Boton>
                     </div>
@@ -183,59 +194,59 @@ export const DetalleSolicitud = () => {
                 {solicitud.estado === 'PAGO_FINAL_PENDIENTE' && (
                     <div className="flex flex-col items-center py-4 text-left">
                         <div className="w-20 h-20 bg-yellow-50 rounded-full flex items-center justify-center mb-4 mx-auto">
-                            <FileText size={40} className="text-yellow-600" />
+                            <FileText size={36} className="text-yellow-600" />
                         </div>
-                        <h2 className="text-xl font-bold text-gray-800 text-center">Presupuesto Generado</h2>
-                        <p className="text-gray-500 mb-6 text-center">Revisa el informe del técnico y realiza el pago para que inicie el trabajo.</p>
+                        <h2 className="text-2xl font-black text-gray-800 text-center">Presupuesto Generado</h2>
+                        <p className="text-gray-500 mb-6 text-center font-medium mt-1">Revisa el informe del técnico y realiza el pago para que inicie el trabajo.</p>
                         
-                        <div className="bg-white p-5 rounded-2xl w-full border border-gray-200 mb-6 shadow-sm">
+                        <div className="bg-gray-50 p-5 rounded-2xl w-full border border-gray-200 mb-6">
                             <ObtenerInforme idSolicitud={id} />
                         </div>
                         
-                        <div className="flex flex-col md:flex-row gap-3 w-full">
-                            <Boton tipo="success" className="flex-1 py-4 text-lg rounded-xl shadow-lg" onClick={handlePagarFinal} disabled={pagoFinalProcesando}>
+                        <div className="flex flex-col gap-3 w-full">
+                            <Boton tipo="success" className="w-full py-4 text-base rounded-2xl" onClick={handlePagarFinal} disabled={pagoFinalProcesando}>
                                 {pagoFinalProcesando ? 'Procesando...' : 'Pagar Reparación'}
                             </Boton>
-                            <Boton tipo="danger" className="flex-1 py-4 text-lg rounded-xl" onClick={handleCancelar}>
-                                Cancelar
+                            <Boton tipo="danger" className="w-full py-4 text-base rounded-2xl bg-white text-red-600 border border-red-200 hover:bg-red-50 shadow-none" onClick={handleCancelar}>
+                                Cancelar Servicio
                             </Boton>
                         </div>
                     </div>
                 )}
 
                 {solicitud.estado === 'REPARACION_EN_PROCESO' && (
-                    <div className="flex flex-col items-center py-8">
-                        <div className="w-20 h-20 bg-yellow-50 rounded-full flex items-center justify-center mb-4">
-                            <Clock size={40} className="text-yellow-500 animate-spin" />
+                    <div className="flex flex-col items-center py-10">
+                        <div className="w-24 h-24 bg-yellow-50 rounded-full flex items-center justify-center mb-6">
+                            <Clock size={44} className="text-yellow-500 animate-spin" />
                         </div>
-                        <h2 className="text-xl font-bold text-gray-800">Reparación en Proceso</h2>
-                        <p className="text-gray-500 mt-2">El técnico está trabajando en tu electrodoméstico.</p>
+                        <h2 className="text-2xl font-black text-gray-800">Reparación en Proceso</h2>
+                        <p className="text-gray-500 mt-2 font-medium">El técnico está trabajando en tu electrodoméstico.</p>
                     </div>
                 )}
 
                 {solicitud.estado === 'COMPLETADO' && (
                     <div className="flex flex-col items-center text-left py-4">
-                        <div className="w-20 h-20 bg-green-50 rounded-full flex items-center justify-center mb-4 mx-auto">
-                            <CheckCircle size={40} className="text-green-500" />
+                        <div className="w-24 h-24 bg-green-50 rounded-full flex items-center justify-center mb-6 mx-auto">
+                            <CheckCircle size={44} className="text-green-500" />
                         </div>
-                        <h2 className="text-2xl font-bold text-gray-800 mb-6 text-center">¡Servicio Finalizado!</h2>
+                        <h2 className="text-2xl font-black text-gray-800 mb-6 text-center">¡Servicio Finalizado!</h2>
                         
                         <div className="bg-gray-50 p-5 rounded-2xl w-full border border-gray-200 mb-6">
-                            <h3 className="font-bold text-gray-800 flex items-center gap-2 mb-3 text-lg"><FileText size={20} /> Informe Técnico</h3>
+                            <h3 className="font-bold text-gray-800 flex items-center gap-2 mb-3 text-lg"><FileText size={20} className="text-repara-600"/> Informe Técnico</h3>
                             <ObtenerInforme idSolicitud={id} />
                         </div>
                         
-                        <div className="w-full text-center bg-white p-5 rounded-2xl border border-gray-200 shadow-sm">
-                            <p className="text-sm font-bold text-gray-700 mb-3">¿Cómo calificarías el servicio?</p>
-                            <div className="flex justify-center gap-3 mb-4">
+                        <div className="w-full text-center bg-white p-6 rounded-3xl border border-gray-100 shadow-sm">
+                            <p className="text-sm font-bold text-gray-700 mb-4">¿Cómo calificarías el servicio?</p>
+                            <div className="flex justify-center gap-2 mb-4">
                                 {[1, 2, 3, 4, 5].map(star => (
-                                    <button key={star} onClick={() => handleCalificar(star)} disabled={calificado} className={`text-yellow-400 hover:scale-125 transition-transform ${calificado ? 'opacity-50 cursor-not-allowed' : ''}`}>
+                                    <button key={star} onClick={() => handleCalificar(star)} disabled={calificado} className={`p-1 text-yellow-400 hover:scale-110 active:scale-90 transition-transform ${calificado ? 'opacity-50 cursor-not-allowed' : ''}`}>
                                         <Star size={36} fill="currentColor" />
                                     </button>
                                 ))}
                             </div>
-                            {calificado && <p className="text-green-600 font-bold text-sm bg-green-50 py-2 rounded-lg">¡Gracias por tu calificación!</p>}
-                            <p className="text-xs text-gray-400 mt-3 mb-2">Al calificar, recibirás tu certificado de garantía digital.</p>
+                            {calificado && <p className="text-green-700 font-bold text-sm bg-green-100 py-2 rounded-xl border border-green-200">¡Gracias por tu calificación!</p>}
+                            <p className="text-xs text-gray-400 mt-3 mb-2 font-medium">Al calificar, recibirás tu certificado de garantía digital.</p>
                             
                             <ObtenerCertificado idSolicitud={id} solicitud={solicitud} usuario={usuarioLogueado} />
                         </div>
@@ -246,7 +257,7 @@ export const DetalleSolicitud = () => {
     );
 };
 
-// 🔥 SUBCOMPONENTES (Sin cambios en su lógica interna)
+// 🔥 SUBCOMPONENTES
 const ObtenerPin = ({ idSolicitud }) => {
     const [pin, setPin] = useState('...');
     useEffect(() => {
@@ -275,18 +286,27 @@ const ObtenerInforme = ({ idSolicitud }) => {
         cargar();
     }, [idSolicitud]);
 
-    if (!informe) return <p className="text-sm text-gray-500">Cargando informe...</p>;
+    if (!informe) return <p className="text-sm text-gray-500 animate-pulse">Cargando informe...</p>;
 
     return (
-        <div className="text-sm text-gray-700 space-y-2">
-            <p><strong className="text-gray-900">Resumen:</strong> {informe.resumenTrabajo}</p>
-            <p><strong className="text-gray-900">Mano de obra:</strong> S/ {informe.manoObraCosto}</p>
+        <div className="text-sm text-gray-700 space-y-3">
+            <div>
+                <span className="font-bold text-gray-900 block text-xs uppercase tracking-wider mb-1">Resumen</span>
+                <p className="bg-white p-3 rounded-xl border border-gray-100">{informe.resumenTrabajo}</p>
+            </div>
+            <div>
+                <span className="font-bold text-gray-900 block text-xs uppercase tracking-wider mb-1">Mano de obra</span>
+                <p className="bg-white p-3 rounded-xl border border-gray-100 font-bold">S/ {informe.manoObraCosto}</p>
+            </div>
             {informe.repuestos?.length > 0 && (
                 <div>
-                    <strong className="text-gray-900">Repuestos:</strong>
-                    <ul className="list-disc pl-5 mt-1 space-y-1">
+                    <span className="font-bold text-gray-900 block text-xs uppercase tracking-wider mb-1">Repuestos</span>
+                    <ul className="bg-white p-3 rounded-xl border border-gray-100 space-y-2">
                         {informe.repuestos.map((r, i) => (
-                            <li key={i}>{r.cantidad}x {r.nombreRepuesto} - S/ {r.costoTotal}</li>
+                            <li key={i} className="flex justify-between border-b border-gray-50 last:border-0 pb-1 last:pb-0">
+                                <span>{r.cantidad}x {r.nombreRepuesto}</span>
+                                <span className="font-bold">S/ {r.costoTotal}</span>
+                            </li>
                         ))}
                     </ul>
                 </div>
@@ -317,15 +337,18 @@ const ObtenerCertificado = ({ idSolicitud, solicitud, usuario }) => {
     if (!certificado) return null;
 
     return (
-        <div className="mt-6 bg-green-50 p-5 rounded-2xl border border-green-200 text-center">
-            <p className="text-green-800 font-bold mb-2 flex justify-center items-center gap-2 text-lg">
-                <CheckCircle size={22} /> ¡Garantía Emitida!
+        <div className="mt-6 bg-green-50 p-6 rounded-2xl border border-green-200 text-center">
+            <p className="text-green-800 font-black mb-3 flex justify-center items-center gap-2 text-lg">
+                <CheckCircle size={24} /> ¡Garantía Emitida!
             </p>
-            <p className="text-sm text-gray-600 mb-1">Código: <span className="font-mono font-bold text-gray-800 bg-white px-2 py-0.5 rounded border border-gray-200">{certificado.codigoCertificado}</span></p>
-            <p className="text-sm text-gray-600 mb-4">Válido hasta: {certificado.fechaExpiracion}</p>
+            <div className="bg-white/60 p-3 rounded-xl mb-4 border border-green-100">
+                <p className="text-xs text-gray-500 font-medium mb-1">Código de Certificado</p>
+                <p className="font-mono font-bold text-gray-800 text-sm">{certificado.codigoCertificado}</p>
+                <p className="text-xs text-gray-500 font-medium mt-2">Válido hasta: {certificado.fechaExpiracion}</p>
+            </div>
             <button 
                 onClick={() => generarCertificadoPdf(solicitud, certificado, usuario, nombreTecnico)}
-                className="w-full bg-green-600 text-white px-4 py-3 rounded-xl text-sm font-bold hover:bg-green-700 transition shadow-md flex items-center justify-center gap-2"
+                className="w-full bg-green-600 text-white px-4 py-3.5 rounded-xl text-sm font-bold hover:bg-green-700 transition shadow-md flex items-center justify-center gap-2 active:scale-95"
             >
                 <FileText size={18} /> Descargar Certificado PDF
             </button>

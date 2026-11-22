@@ -1,99 +1,144 @@
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { useAutenticacion } from '../../contextos/AutenticacionContexto';
 import api from '../../servicios/api';
-import { Boton } from '../../componentes/comunes/Boton';
 import toast from 'react-hot-toast';
-import { Wrench, MapPin, Clock, CheckCircle } from 'lucide-react';
+import { MapPin, CheckCircle, Wrench, ShieldCheck } from 'lucide-react';
 
 export const InicioTecnico = () => {
   const { usuario } = useAutenticacion();
+  const [disponible, setDisponible] = useState(false);
   const [solicitudes, setSolicitudes] = useState([]);
-  const [disponible, setDisponible] = useState(true);
   const [cargando, setCargando] = useState(true);
-  const navigate = useNavigate();
 
   useEffect(() => {
-    cargarSolicitudes();
+    const cargarDatos = async () => {
+      try {
+        const resPerfil = await api.get('/tecnicos/perfil');
+        const estaDisponible = resPerfil.data.datos.disponible;
+        setDisponible(estaDisponible);
+        
+        if (estaDisponible) {
+            cargarSolicitudes();
+        }
+      } catch (error) {
+        console.error("Error al cargar perfil", error);
+      } finally {
+        setCargando(false);
+      }
+    };
+    cargarDatos();
   }, []);
 
   const cargarSolicitudes = async () => {
     try {
-      const res = await api.get('/solicitudes/pendientes');
-      setSolicitudes(res.data.datos || []);
+      const resSolicitudes = await api.get('/solicitudes/pendientes'); 
+      setSolicitudes(resSolicitudes.data.datos || []);
     } catch (error) {
-      toast.error('Error al cargar solicitudes');
-    } finally {
-      setCargando(false);
+      console.error("Error al cargar solicitudes", error);
     }
   };
 
-  const aceptarSolicitud = async (id) => {
+  const toggleDisponibilidad = async () => {
+    const nuevoEstado = !disponible;
+    setDisponible(nuevoEstado);
+
     try {
-      await api.post(`/solicitudes/${id}/aceptar`);
-      toast.success('¡Solicitud aceptada!');
-      navigate(`/chat/${id}`); 
+      await api.put(`/tecnicos/disponibilidad?disponible=${nuevoEstado}`);
+      toast.success(nuevoEstado ? 'Ahora estás disponible' : 'Ya no recibirás solicitudes');
+      
+      if (nuevoEstado) {
+        cargarSolicitudes();
+      } else {
+        setSolicitudes([]);
+      }
     } catch (error) {
-      toast.error(error.response?.data?.mensaje || 'Error al aceptar');
+      setDisponible(!nuevoEstado);
+      toast.error('Error al cambiar disponibilidad');
     }
   };
+
+  const aceptarSolicitud = async (idSolicitud) => {
+    try {
+      await api.post(`/solicitudes/${idSolicitud}/aceptar`);
+      toast.success('Solicitud aceptada');
+      cargarSolicitudes();
+    } catch (error) {
+      toast.error('Error al aceptar');
+    }
+  };
+
+  if (cargando) return <div className="flex justify-center py-20"><div className="animate-spin rounded-full h-10 w-10 border-b-2 border-repara-600"></div></div>;
 
   return (
-    <div className="max-w-4xl mx-auto py-6 px-4">
-      {/* Estado de disponibilidad */}
-      <div className="bg-white p-5 rounded-3xl shadow-sm border border-gray-100 flex justify-between items-center mb-8">
+    <div className="max-w-md mx-auto py-4 px-2 md:py-6 md:px-4 animate-fade-in">
+      
+      {/* TARJETA DE DISPONIBILIDAD (ESTILO PREMIUM) */}
+      <div className={`p-5 rounded-3xl border transition-all duration-300 flex items-center justify-between mb-8 shadow-sm ${disponible ? 'bg-green-50 border-green-100' : 'bg-white border-gray-100'}`}>
         <div className="flex items-center gap-3">
-          <div className={`w-3.5 h-3.5 rounded-full ${disponible ? 'bg-green-500 animate-pulse' : 'bg-gray-400'}`} />
+          <div className={`w-12 h-12 rounded-2xl flex items-center justify-center transition-colors ${disponible ? 'bg-green-100 text-green-600' : 'bg-gray-100 text-gray-400'}`}>
+            <ShieldCheck size={24} />
+          </div>
           <div>
-            <span className="font-bold text-gray-800 block">
-              {disponible ? 'Estás Disponible' : 'No disponible'}
-            </span>
-            <span className="text-xs text-gray-500">
+            <h2 className={`font-black text-lg transition-colors ${disponible ? 'text-green-900' : 'text-gray-800'}`}>
+              {disponible ? 'Estás Disponible' : 'No Disponible'}
+            </h2>
+            <p className={`text-xs mt-0.5 font-medium ${disponible ? 'text-green-600' : 'text-gray-500'}`}>
               {disponible ? 'Recibiendo solicitudes cercanas' : 'No recibirás solicitudes'}
-            </span>
+            </p>
           </div>
         </div>
-        <label className="relative inline-flex items-center cursor-pointer">
-          <input type="checkbox" checked={disponible} onChange={() => setDisponible(!disponible)} className="sr-only peer" />
-          <div className="w-14 h-7 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-6 after:w-6 after:transition-all peer-checked:bg-green-500"></div>
-        </label>
+        
+        {/* SWITCH MEJORADO */}
+        <button 
+          onClick={toggleDisponibilidad}
+          className={`w-16 h-9 flex items-center rounded-full p-1 transition-colors duration-300 shadow-inner ${disponible ? 'bg-green-500' : 'bg-gray-300'}`}
+        >
+          <div className={`bg-white w-7 h-7 rounded-full shadow-md transform transition-transform duration-300 ${disponible ? 'translate-x-7' : 'translate-x-0'}`}></div>
+        </button>
       </div>
 
-      <h1 className="text-2xl font-bold text-gray-800 mb-5">Solicitudes Cercanas</h1>
+      {/* LISTA DE SOLICITUDES */}
+      <div className="flex items-center gap-2 mb-4 px-2">
+        <Wrench size={20} className="text-repara-600" />
+        <h2 className="text-xl font-black text-gray-800 tracking-tight">Solicitudes Cercanas</h2>
+      </div>
       
-      {cargando ? (
-        <div className="flex justify-center py-10">
-          <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-green-600"></div>
+      {!disponible ? (
+        <div className="text-center py-12 bg-white rounded-3xl border border-dashed border-gray-300">
+          <div className="w-16 h-16 bg-gray-50 rounded-full flex items-center justify-center mx-auto mb-4">
+            <Wrench size={32} className="text-gray-300" />
+          </div>
+          <p className="text-gray-800 font-bold text-lg">Estás desconectado</p>
+          <p className="text-sm text-gray-500 mt-1 max-w-[200px] mx-auto">Activa tu disponibilidad para empezar a recibir trabajos.</p>
         </div>
       ) : solicitudes.length === 0 ? (
-        <div className="bg-white p-12 rounded-3xl text-center border border-gray-100 shadow-sm">
-          <Clock size={56} className="mx-auto text-gray-200 mb-4" />
-          <p className="text-gray-500 font-medium text-lg">No hay solicitudes pendientes</p>
-          <p className="text-sm text-gray-400 mt-1">Mantente disponible para recibir nuevas.</p>
+        <div className="text-center py-12 bg-white rounded-3xl border border-gray-100 shadow-sm">
+            <p className="text-gray-500 font-medium">No hay solicitudes pendientes por ahora.</p>
+            <p className="text-xs text-gray-400 mt-1">Te avisaremos cuando haya una nueva.</p>
         </div>
       ) : (
         <div className="space-y-4">
-          {solicitudes.map((sol) => (
-            <div key={sol.idSolicitud} className="bg-white p-6 rounded-3xl border border-gray-100 shadow-sm hover:shadow-md transition">
-              <div className="flex justify-between items-start mb-4">
-                <div>
-                  <h3 className="font-bold text-gray-800 text-xl">{sol.categoria?.nombre}</h3>
-                  <p className="text-sm text-gray-500 flex items-center gap-1.5 mt-1">
-                    <MapPin size={16} className="text-blue-500"/> {sol.direccionServicio}
-                  </p>
+          {solicitudes.map(sol => (
+            <div key={sol.idSolicitud} className="bg-white p-5 rounded-3xl shadow-sm border border-gray-100 transition-all hover:shadow-md">
+              <div className="flex justify-between items-start mb-3">
+                <div className="flex items-start gap-2">
+                  <div className="p-1.5 bg-blue-50 text-blue-600 rounded-lg mt-0.5">
+                    <MapPin size={16}/>
+                  </div>
+                  <div>
+                    <p className="text-sm text-gray-800 font-bold">{sol.direccionServicio}</p>
+                  </div>
                 </div>
-                <span className="text-xs font-bold px-3 py-1.5 bg-yellow-50 text-yellow-700 border border-yellow-100 rounded-full">
-                  Prioridad
-                </span>
+                <span className="text-[10px] font-black uppercase tracking-wider text-yellow-700 bg-yellow-100 px-2.5 py-1 rounded-lg border border-yellow-200">Prioridad</span>
               </div>
+              <p className="text-sm text-gray-600 mb-5 bg-gray-50 p-3.5 rounded-2xl border border-gray-100 leading-relaxed">{sol.descripcionProblema}</p>
               
-              <div className="bg-gray-50 p-4 rounded-2xl mb-5 border border-gray-100">
-                <p className="text-sm font-medium text-gray-700">{sol.descripcionProblema}</p>
-              </div>
-
-              <Boton tipo="success" onClick={() => aceptarSolicitud(sol.idSolicitud)} className="w-full py-3.5 text-lg rounded-xl shadow-lg shadow-green-500/30 flex items-center justify-center gap-2">
-                <CheckCircle size={20}/> Aceptar Solicitud
-              </Boton>
+              <button 
+                onClick={() => aceptarSolicitud(sol.idSolicitud)}
+                className="w-full bg-green-600 text-white py-3.5 rounded-2xl font-bold text-sm tracking-wide hover:bg-green-700 active:scale-95 transition-all flex items-center justify-center gap-2 shadow-md shadow-green-500/20"
+              >
+                <CheckCircle size={18} /> Aceptar Solicitud
+              </button>
             </div>
           ))}
         </div>
